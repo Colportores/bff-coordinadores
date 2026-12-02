@@ -1,14 +1,16 @@
 # bff-coordinadores
 
+> **Implementación futura:** la implementación de este BFF está **diferida por tiempo y no se descarta** (decisión de Cristian del 02/10, [ADR-013](https://github.com/Colportores/docs-organizacion/blob/main/docs/decisiones/ADR-013-clientes-directo-a-rpc-de-supabase.md)). En la Fase 1 los clientes hablan directo con Supabase: la RLS y las RPC ya hacen cumplir las reglas de negocio ([docs-organizacion#22](https://github.com/Colportores/docs-organizacion/pull/22)).
+
 BFF del panel de coordinadores ([front-coordinadores-web](https://github.com/Colportores/front-coordinadores-web)), como Worker de Cloudflare.
 
-**Estado: en construcción** — `GET /health`, verificación del JWT, rol `COORDINADOR` y `GET /v1/me` (front-coordinadores-web#18). Los endpoints de datos llegan con las HU del coordinador.
+**Estado: en construcción** — `GET /health`, verificación del JWT, rol `COORDINADOR` y `GET /v1/me` (front-coordinadores-web#18). Los endpoints de datos no llegan en la Fase 1: las HU del coordinador (HU-CAM-004/006) van directo por `inscribir_colportor()` y `asignar_zona()` ([ADR-013](https://github.com/Colportores/docs-organizacion/blob/main/docs/decisiones/ADR-013-clientes-directo-a-rpc-de-supabase.md)).
 
 ## Contexto
 
 Parte del sistema [Colportaje App](https://github.com/Colportores). La arquitectura, los flujos y las decisiones viven en la [documentación de la organización](https://github.com/Colportores/docs-organizacion).
 
-- Es un **adaptador sin estado** ([ADR-013](https://github.com/Colportores/docs-organizacion/blob/main/docs/decisiones/ADR-013-un-bff-por-aplicacion-en-workers.md)): valida el JWT de Supabase Auth, lo reenvía a RPCs o vistas de Postgres y da forma a la respuesta. No tiene base propia y no contiene lógica de dominio.
+- Es un **adaptador sin estado** ([ADR-013](https://github.com/Colportores/docs-organizacion/blob/main/docs/decisiones/ADR-013-clientes-directo-a-rpc-de-supabase.md)): valida el JWT de Supabase Auth, lo reenvía a RPCs o vistas de Postgres y da forma a la respuesta. No tiene base propia y no contiene lógica de dominio.
 - **La autoridad de permisos es la RLS**, no este Worker.
 - Stack: Cloudflare Workers + TypeScript + Hono.
 - Backend: [backend-supabase](https://github.com/Colportores/backend-supabase) ([ADR-012](https://github.com/Colportores/docs-organizacion/blob/main/docs/decisiones/ADR-012-backend-supabase-sa-east-1.md)).
@@ -19,6 +21,8 @@ Agregados por equipo y por zona, asignación de territorios, seguimiento de jorn
 
 ## Rutas
 
+> Referencia para la implementación futura (hoy los clientes van directo a Supabase: ver [ADR-013](https://github.com/Colportores/docs-organizacion/blob/main/docs/decisiones/ADR-013-clientes-directo-a-rpc-de-supabase.md)).
+
 | Ruta | Acceso | Qué hace |
 |---|---|---|
 | `GET /health` | público | Liveness. |
@@ -27,6 +31,8 @@ Agregados por equipo y por zona, asignación de territorios, seguimiento de jorn
 | `POST /v1/campanias/:campaniaId/colportores` | ídem | Inscribe un colportor (HU-CAM-004). Ver abajo. |
 
 ### Inscribir un colportor (HU-CAM-004)
+
+> Referencia para la implementación futura (hoy los clientes van directo a Supabase: ver [ADR-013](https://github.com/Colportores/docs-organizacion/blob/main/docs/decisiones/ADR-013-clientes-directo-a-rpc-de-supabase.md)). Hoy se llama directo a la RPC `inscribir_colportor()`.
 
 `POST /v1/campanias/:campaniaId/colportores` con `{ "usuarioId": "<uuid>" }`. Llama a `inscribir_colportor()` con el JWT del coordinador; las reglas las aplica la base. Con éxito responde **201** `{ id, campaniaId, usuarioId, zonaId, metaLibros, creadaEn }`. Los rechazos llevan `error` (código estable) y `mensaje` (texto para mostrar):
 
@@ -47,6 +53,8 @@ Criterio de los status: 404 si no existe el recurso del path, 422 si el del cuer
 
 ### Asignar zona a un colportor (HU-CAM-006)
 
+> Referencia para la implementación futura (hoy los clientes van directo a Supabase: ver [ADR-013](https://github.com/Colportores/docs-organizacion/blob/main/docs/decisiones/ADR-013-clientes-directo-a-rpc-de-supabase.md)). Hoy se llama directo a la RPC `asignar_zona()`.
+
 `PUT /v1/campanias/:campaniaId/colportores/:usuarioId/zona` con `{ "zonaId": "<uuid>" }`. Llama a `asignar_zona()` con el JWT del coordinador y reemplaza la zona anterior. Responde **200** con la inscripción, con la misma forma que el alta; si ya tenía esa zona, devuelve la misma inscripción. Rechazos:
 
 | Caso | Status | `error` |
@@ -62,7 +70,7 @@ Criterio de los status: 404 si no existe el recurso del path, 422 si el del cuer
 
 ### Auth
 
-El panel hace el login directo contra Supabase Auth con `supabase-js` (ADR-013) y manda el JWT en `Authorization: Bearer <jwt>`. En cada request a `/v1/*`:
+El panel hace el login directo contra Supabase Auth con `supabase-js` ([ADR-013](https://github.com/Colportores/docs-organizacion/blob/main/docs/decisiones/ADR-013-clientes-directo-a-rpc-de-supabase.md)) y manda el JWT en `Authorization: Bearer <jwt>`. En cada request a `/v1/*`:
 
 0. `requireConfig` corta con **503** `config_error` si `SUPABASE_URL` o `SUPABASE_ANON_KEY` faltan o son un placeholder `REEMPLAZAR`.
 1. `requireAuth` verifica firma, emisor (`${SUPABASE_URL}/auth/v1`), audiencia (`authenticated`), `exp` y `sub`. Sin token o con token inválido: **401**. Si el JWKS de Supabase Auth no responde o es inválido: **502**.
